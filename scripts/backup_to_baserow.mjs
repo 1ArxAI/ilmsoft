@@ -4,7 +4,7 @@
 // Usage: node scripts/backup_to_baserow.mjs [backups/<stamp>]
 import fs from 'node:fs';
 import path from 'node:path';
-import { execSync } from 'node:child_process';
+import { execFileSync } from 'node:child_process';
 
 const envFile = fs.existsSync('.env.local')
   ? Object.fromEntries(fs.readFileSync('.env.local', 'utf8').split('\n').filter(l => l.includes('=')).map(l => { const i = l.indexOf('='); return [l.slice(0, i).trim(), l.slice(i + 1).trim()]; }))
@@ -20,7 +20,7 @@ if (!dir) { console.error('no backup folder found'); process.exit(2); }
 const manifest = JSON.parse(fs.readFileSync(path.join(dir, 'manifest.json'), 'utf8'));
 const stamp = path.basename(dir);
 const zipPath = path.join('backups', `${stamp}.zip`);
-execSync(`cd backups && zip -qr "${stamp}.zip" "${stamp}"`);
+execFileSync('zip', ['-qr', `${stamp}.zip`, stamp], { cwd: 'backups' });
 const size = fs.statSync(zipPath).size;
 const rowsTotal = Object.values(manifest.counts).reduce((a, b) => a + b, 0);
 

@@ -40,13 +40,15 @@ export const PaymentReceipt: React.FC<PaymentReceiptProps> = ({ paymentId, onClo
         .from('payments')
         .select(`
           id, parent_id, received_amount, payment_method, notes, received_at,
-          parents:parent_id(first_name, last_name, contact, students(first_name, last_name), parent_balances(balance))
+          parents:parent_id(first_name, last_name, contact, students(first_name, last_name, active), parent_balances(balance))
         `)
         .eq('id', paymentId)
         .single();
       if (payRes.error) throw payRes.error;
       const paymentData = payRes.data as any;
-      const studentData = (paymentData.parents?.students || []) as { first_name: string; last_name: string }[];
+      const allStudents = (paymentData.parents?.students || []) as { first_name: string; last_name: string; active?: boolean }[];
+      const activeStudents = allStudents.filter(s => s.active !== false);
+      const studentData = activeStudents.length > 0 ? activeStudents : allStudents;
       const balData = (paymentData.parents?.parent_balances?.[0] ?? paymentData.parents?.parent_balances) as { balance: number } | undefined;
 
       setReceipt({

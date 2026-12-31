@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo } from 'react';
+import { useSWRConfig } from 'swr';
 import { supabase } from '../lib/supabase';
 import { useClasses } from '../hooks/useClasses';
 import { useFlashMessage } from '../hooks/useFlashMessage';
@@ -13,6 +14,7 @@ interface StudentPromotionProps {
 }
 
 const StudentPromotion = ({ schoolId }: StudentPromotionProps) => {
+  const { mutate: globalMutate } = useSWRConfig();
   const { flash, showFlash } = useFlashMessage(5000);
   
   // Data State
@@ -102,6 +104,7 @@ const StudentPromotion = ({ schoolId }: StudentPromotionProps) => {
       if (error) throw error;
 
       showFlash(`Successfully promoted ${selectedIds.size} students to ${classes.find(c => c.id === targetClassId)?.name}`);
+      globalMutate(key => Array.isArray(key) && key[1] === schoolId && (key[0] === 'school-data' || key[0] === 'ledger-parents' || key[0] === 'fee-stats'));
       
       // Cleanup
       setSourceClassId('');
@@ -128,8 +131,8 @@ const StudentPromotion = ({ schoolId }: StudentPromotionProps) => {
   return (
     <div className="animate-fade-up">
       {flash && (
-        <div className={`flash ${flash.startsWith('Error') ? 'error' : 'success'}`} style={{ marginBottom: '1.5rem' }}>
-          {flash.startsWith('Error') ? <AlertCircle size={16} /> : <CheckCircle size={16} />}
+        <div className={`flash ${flash.startsWith('Error') || flash.startsWith('Promotion failed') ? 'error' : 'success'}`} style={{ marginBottom: '1.5rem' }}>
+          {flash.startsWith('Error') || flash.startsWith('Promotion failed') ? <AlertCircle size={16} /> : <CheckCircle size={16} />}
           {flash}
         </div>
       )}

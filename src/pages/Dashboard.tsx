@@ -106,13 +106,16 @@ export const Dashboard = () => {
   const [showReceiptOverlay, setShowReceiptOverlay] = useState(false);
   const [activePaymentId, setActivePaymentId] = useState<string | null>(null);
   const [adminSettings, setAdminSettings] = useState<any>(null);
+  const [settingsLoading, setSettingsLoading] = useState(false);
+  const [settingsError, setSettingsError] = useState<string | null>(null);
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
+
+  const isOwner = role === 'owner';
 
   const changeTab = (t: Tab) => {
     setMobileSidebarOpen(false);
-    if (creditExpired && t !== 'buy' && t !== 'history') {
-      setMsg({ text: 'Access locked: Please purchase credits first.', type: 'error' });
-      setTab('buy');
+    if ((t === 'buy' || t === 'history') && !isOwner) {
+      setMsg({ text: 'Only the school owner can manage billing.', type: 'error' });
       return;
     }
     setTab(t);
@@ -126,23 +129,28 @@ export const Dashboard = () => {
     const days = exp ? Math.max(0, Math.ceil((exp.getTime() - now.getTime()) / 86400000)) : profile.total_credits;
     setCreditExpired(expired || profile.total_credits <= 0);
     setDaysLeft(days);
-    if (expired || profile.total_credits <= 0) setTab('buy');
   }, [profile]);
 
 
   const loadAdminSettings = useCallback(async () => {
     if (!profile) return;
+    setSettingsLoading(true);
+    setSettingsError(null);
     try {
       const { data, error } = await supabase.from('admin_settings').select('id, jazzcash_number, jazzcash_name, bank_name, bank_account_title, bank_iban').eq('id', 'global').maybeSingle();
       if (error) {
         console.error('Error fetching admin settings:', error);
+        setSettingsError('Could not load payment account details. Please try again.');
       } else if (data) {
         setAdminSettings(data);
       } else {
-        console.log('No global admin settings found. Using fallbacks.');
+        setSettingsError('Payment account details are not configured yet. Please contact support.');
       }
     } catch (err) {
       console.error('Unexpected error fetching admin settings:', err);
+      setSettingsError('Could not load payment account details. Please try again.');
+    } finally {
+      setSettingsLoading(false);
     }
   }, [profile]);
 
@@ -361,9 +369,11 @@ export const Dashboard = () => {
 
         {/* Bottom */}
         <div className="sidebar-bottom">
-          <button className="sidebar-nav-item buy-credit-link" onClick={() => changeTab('buy')}>
-            <CreditCard size={16} /> Buy Credits
-          </button>
+          {isOwner && (
+            <button className="sidebar-nav-item buy-credit-link" onClick={() => changeTab('buy')}>
+              <CreditCard size={16} /> Buy Credits
+            </button>
+          )}
           <button className="sidebar-logout" onClick={handleLogout}>
             <LogOut size={16} /> Logout
           </button>
@@ -389,7 +399,7 @@ export const Dashboard = () => {
                 {msg.text}
               </span>
             )}
-            {tab !== 'buy' && (
+            {tab !== 'buy' && isOwner && (
               <Button size="sm" variant="outline" onClick={() => changeTab('buy')}>
                 <CreditCard size={14} /> {creditExpired ? 'Reactivate' : `${profile.total_credits} credits · ${daysLeft}d left`}
               </Button>
@@ -399,6 +409,22 @@ export const Dashboard = () => {
 
         {/* ─── Content ─── */}
         <div className="dash-content">
+          {creditExpired && tab !== 'buy' && (
+            <div className="alert-banner" style={{ marginBottom: '1rem', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '1rem', flexWrap: 'wrap' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+                <AlertTriangle size={20} />
+                <div>
+                  <strong>Read-Only Mode</strong>
+                  <p style={{ margin: 0 }}>Your subscription has expired. You can still view and print all records; renew credits to resume adding or editing data.</p>
+                </div>
+              </div>
+              {isOwner && (
+                <Button size="sm" onClick={() => changeTab('buy')}>
+                  <CreditCard size={14} /> Renew Credits
+                </Button>
+              )}
+            </div>
+          )}
 
           {/* Overview */}
           {tab === 'overview' && (
@@ -601,12 +627,23 @@ export const Dashboard = () => {
                   </div>
 
                   <div className="pay-instructions">
-                    Send <strong>Rs {plan.pkr.toLocaleString()}</strong> via{' '}
-                    {payMethod === 'JazzCash'
-                      ? <><strong>JazzCash to {adminSettings?.jazzcash_number || '0300-1234567'}</strong> ({adminSettings?.jazzcash_name || 'ilmsoft'})</>
-                      : <><strong>{adminSettings?.bank_name || 'Meezan Bank'} — IBAN: {adminSettings?.bank_iban || 'PK12MEZN000123456789'}</strong> ({adminSettings?.bank_account_title || 'ilmsoft'})</>
-                    }
-                    <br />After payment, enter your transaction reference number below.
+                    {settingsLoading ? (
+                      <span>Loading payment account details…</span>
+                    ) : settingsError || !adminSettings ? (
+                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.75rem', flexWrap: 'wrap' }}>
+                        <span style={{ color: 'var(--danger)' }}>{settingsError || 'Payment details unavailable.'}</span>
+                        <Button type="button" size="sm" variant="outline" onClick={loadAdminSettings}>Retry</Button>
+                      </div>
+                    ) : (
+                      <>
+                        Send <strong>Rs {plan.pkr.toLocaleString()}</strong> via{' '}
+                        {payMethod === 'JazzCash'
+                          ? <><strong>JazzCash to {adminSettings.jazzcash_number}</strong> ({adminSettings.jazzcash_name || 'ilmsoft'})</>
+                          : <><strong>{adminSettings.bank_name} — IBAN: {adminSettings.bank_iban}</strong> ({adminSettings.bank_account_title || 'ilmsoft'})</>
+                        }
+                        <br />After payment, enter your transaction reference number below.
+                      </>
+                    )}
                   </div>
 
                   <form onSubmit={handleBuy} style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
@@ -617,7 +654,7 @@ export const Dashboard = () => {
                       onChange={e => setReference(e.target.value)}
                       required
                     />
-                    <Button type="submit" size="lg" fullWidth isLoading={buying}>
+                    <Button type="submit" size="lg" fullWidth isLoading={buying} disabled={settingsLoading || !adminSettings}>
                       <Banknote size={18} /> Submit Payment Request
                     </Button>
                   </form>

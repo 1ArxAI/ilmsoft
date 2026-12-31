@@ -1,5 +1,6 @@
 import { useState, useEffect, useMemo } from 'react';
-import { supabase } from '../lib/supabase';
+import { useSWRConfig } from 'swr';
+import { supabase, fetchAll } from '../lib/supabase';
 import { Button } from './ui/Button';
 import { 
     Calendar, Zap, CheckCircle, AlertCircle, Check, Printer 
@@ -11,6 +12,7 @@ import './managers.css';
 
 
 export const FeeGenerationManager = ({ schoolId }: { schoolId: string }) => {
+  const { mutate: globalMutate } = useSWRConfig();
   const { flash, showFlash } = useFlashMessage();
   const [loading, setLoading] = useState(true);
   const [generating, setGenerating] = useState(false);
@@ -81,19 +83,19 @@ export const FeeGenerationManager = ({ schoolId }: { schoolId: string }) => {
   };
 
   const loadHistory = async () => {
-    const { data, error } = await supabase
+    const { data, error } = await fetchAll((from, to) => supabase
       .from('fee_generations')
       .select('id, school_id, months_generated, student_count, total_amount, status, generated_at')
       .eq('school_id', schoolId)
-      .order('generated_at', { ascending: false })
-      .limit(10);
+      .order('generated_at', { ascending: false }).order('id')
+      .range(from, to));
 
     if (error) {
       console.error('Error loading history:', error);
     } else {
       // Extract all generated months into a map for quick lookup with dates
       const monthsMap: Record<string, string> = {};
-      data?.forEach(log => {
+      (data as any[])?.forEach(log => {
         if (log.months_generated) {
            log.months_generated.forEach((m: string) => {
              // Store the date if not already present or if this is the newest record
@@ -116,11 +118,13 @@ export const FeeGenerationManager = ({ schoolId }: { schoolId: string }) => {
       const { data: classData } = await supabase.from('classes').select('id, name, monthly_fee').eq('school_id', schoolId);
       setClasses((classData as any) || []);
 
-      const { data, error } = await supabase
+      const { data, error } = await fetchAll((from, to) => supabase
         .from('students')
         .select('id, first_name, last_name, parent_id, current_monthly_fee, monthly_fee, current_class_id, admission_class_id, active, school_id, registration_number')
         .eq('school_id', schoolId)
-        .eq('active', true);
+        .eq('active', true)
+        .order('id')
+        .range(from, to));
 
       if (error) {
         showFlash('Error loading student data: ' + error.message);
@@ -222,9 +226,11 @@ export const FeeGenerationManager = ({ schoolId }: { schoolId: string }) => {
 
       if (error) throw error;
 
-      showFlash(`Successfully generated fees for ${data.student_count} student entries!`);
+      const processedCount = data?.students_processed ?? data?.student_count ?? 0;
+      showFlash(`Successfully generated fees for ${processedCount} student entries!`);
       setSelectedMonths([]);
       loadHistory();
+      globalMutate(key => Array.isArray(key) && key[1] === schoolId && (key[0] === 'fee-stats' || key[0] === 'ledger-parents' || key[0] === 'parent-dues'));
     } catch (err: any) {
       showFlash(err.message || 'Failed to generate fees');
     } finally {

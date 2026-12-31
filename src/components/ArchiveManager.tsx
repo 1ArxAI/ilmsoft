@@ -154,7 +154,7 @@ export const ArchiveManager = ({ schoolId, role, onAction }: ArchiveManagerProps
         </button>
       </div>
 
-      {flash && <div className={"flash " + (flash.startsWith('Error') || flash.startsWith('Failed') ? 'error' : 'success')}>{flash}</div>}
+      {flash && <div className={"flash " + (flash.startsWith('Error') || flash.startsWith('Failed') || flash.startsWith('Could not') ? 'error' : 'success')}>{flash}</div>}
 
       {loading ? (
         <div className="manager-loading">

@@ -149,9 +149,11 @@ export const ExtraFeesManager = ({ schoolId, role }: { schoolId: string; role?: 
             <Search size={16} />
             <input placeholder="Search fees…" value={search} onChange={e => setSearch(e.target.value)} />
           </div>
-          <Button onClick={() => { setForm({ ...EMPTY }); setEditTarget(null); setShowModal(true); }}>
-            <Plus size={18} /> Define Fee
-          </Button>
+          {isOwner && (
+            <Button onClick={() => { setForm({ ...EMPTY }); setEditTarget(null); setShowModal(true); }}>
+              <Plus size={18} /> Define Fee
+            </Button>
+          )}
         </div>
       </div>
 
@@ -162,8 +164,8 @@ export const ExtraFeesManager = ({ schoolId, role }: { schoolId: string; role?: 
         <div className="empty-state">
           <DollarSign size={52} />
           <p>{fees.length === 0 ? 'No extra fees defined' : 'No results found'}</p>
-          <small>{fees.length === 0 ? 'Click "Define Fee" to create a new one-time fee' : ''}</small>
-          {fees.length === 0 && <Button onClick={() => setShowModal(true)}><Plus size={18} /> Create First Fee</Button>}
+          <small>{fees.length === 0 && isOwner ? 'Click "Define Fee" to create a new one-time fee' : ''}</small>
+          {fees.length === 0 && isOwner && <Button onClick={() => setShowModal(true)}><Plus size={18} /> Create First Fee</Button>}
         </div>
       ) : (
         <div className="card-grid">

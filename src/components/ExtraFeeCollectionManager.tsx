@@ -70,9 +70,9 @@ export const ExtraFeeCollectionManager = ({ schoolId, role }: { schoolId: string
         const [{ data: stdData, error: stdErr }, { data: payData, error: payErr }] = await Promise.all([
           fetchAll((from, to) => supabase
             .from('students')
-            .select('id, parent_id, first_name, last_name, parents:parent_id(id, first_name, last_name, contact, whatsapp)')
+            .select('id, parent_id, first_name, last_name, parents:parent_id(id, first_name, last_name, contact)')
             .eq('school_id', schoolId)
-            .eq('admission_class_id', selectedClassId)
+            .eq('current_class_id', selectedClassId)
             .eq('active', true).order('first_name').order('id').range(from, to)),
           fetchAll((from, to) => supabase
             .from('extra_fee_payments')
@@ -169,7 +169,7 @@ export const ExtraFeeCollectionManager = ({ schoolId, role }: { schoolId: string
     const target = paymentObj || lastPayment;
     if (!target) return;
     const { student, fee, parent } = target;
-    let num = parent?.whatsapp || parent?.contact || '';
+    let num = parent?.contact || '';
     num = num.replace(/\D/g, ''); // strip non-digits
     if (num.length === 11 && num.startsWith('0')) {
       num = '92' + num.substring(1);
@@ -274,7 +274,7 @@ export const ExtraFeeCollectionManager = ({ schoolId, role }: { schoolId: string
                         <td style={{ fontWeight: 500 }}>{student.first_name} {student.last_name}</td>
                         <td>
                           <div style={{ fontSize: '13px' }}>{parent?.name || '—'}</div>
-                          <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>{parent?.contact || parent?.whatsapp || 'No contact'}</div>
+                          <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>{parent?.contact || 'No contact'}</div>
                         </td>
                         <td>
                           <span style={{ fontWeight: 600, color: isPaid ? 'var(--success)' : 'var(--danger)' }}>Rs {selectedFee?.amount.toLocaleString()}</span>

@@ -7,6 +7,9 @@ on:
   workflow_dispatch:
     # Allows manual triggering from the GitHub Actions tab
 
+permissions:
+  contents: read
+
 jobs:
   keep-alive:
     name: Touch Supabase Database

@@ -5,6 +5,9 @@ on:
     - cron: '0 22 * * *'   # 22:00 UTC = 03:00 Pakistan
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
   backup:
     name: Dump Supabase and store in Baserow

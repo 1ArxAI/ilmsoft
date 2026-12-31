@@ -1,5 +1,6 @@
 import { sanitizeSearchTerm } from '../lib/validation';
 import { useState, useEffect, useCallback, useRef } from 'react';
+import { useSWRConfig } from 'swr';
 import { supabase, fetchAll } from '../lib/supabase';
 import { Button } from './ui/Button';
 import { 
@@ -27,6 +28,7 @@ export const PaymentPortalV2 = ({
   initialParentId?: string;
   onPrintReceipt?: (pid: string) => void;
 }) => {
+  const { mutate: globalMutate } = useSWRConfig();
   const { flash, showFlash } = useFlashMessage();
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
@@ -132,6 +134,7 @@ export const PaymentPortalV2 = ({
         setSelectedParent({ ...selectedParent, balance: newBal.balance });
       }
       loadParents(); // Refresh list too
+      globalMutate(key => Array.isArray(key) && key[1] === schoolId && (key[0] === 'parent-dues' || key[0] === 'fee-stats' || key[0] === 'ledger-parents'));
     } catch (err: any) {
       showFlash('Error: ' + err.message);
     } finally {

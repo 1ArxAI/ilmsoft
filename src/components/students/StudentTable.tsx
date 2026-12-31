@@ -15,7 +15,6 @@ interface StudentTableProps {
 export const StudentTable = React.memo<StudentTableProps>(({
   students,
   visibleColumns,
-  isOwner,
   getClassName,
   getParentName,
   onEdit,
@@ -94,11 +93,9 @@ export const StudentTable = React.memo<StudentTableProps>(({
                 <td>
                   <div className="row-actions">
 
-                    {isOwner && (
-                      <button className="action-btn edit" title="Edit" onClick={() => onEdit(s)}>
-                        <Edit2 size={14} />
-                      </button>
-                    )}
+                    <button className="action-btn edit" title="Edit" onClick={() => onEdit(s)}>
+                      <Edit2 size={14} />
+                    </button>
                     <button className="action-btn view" title="View Parent Profile" onClick={() => onViewParent(s.parent_id)}>
                       <Eye size={14} />
                     </button>

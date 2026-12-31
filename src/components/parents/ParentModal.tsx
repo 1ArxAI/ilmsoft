@@ -8,6 +8,7 @@ interface ParentModalProps {
   set: (k: string, v: string) => void;
   cnicError: string;
   saving: boolean;
+  loadingBalance?: boolean;
   editTarget: any | null;
   onClose: () => void;
   onSave: () => void;
@@ -18,6 +19,7 @@ export const ParentModal: React.FC<ParentModalProps> = ({
   set,
   cnicError,
   saving,
+  loadingBalance = false,
   editTarget,
   onClose,
   onSave
@@ -43,7 +45,7 @@ export const ParentModal: React.FC<ParentModalProps> = ({
               error={cnicError}
             />
             <Input label="Contact Number *" placeholder="03XX-XXXXXXX" value={form.contact} onChange={e => set('contact', e.target.value)} required />
-            <Input type="number" label="Initial Balance (Rs)" placeholder="Positive (Arrears) / Negative (Advance)" value={form.initial_balance} onChange={e => set('initial_balance', e.target.value)} />
+            <Input type="number" label="Initial Balance (Rs)" placeholder={loadingBalance ? 'Loading balance…' : 'Positive (Arrears) / Negative (Advance)'} value={form.initial_balance} onChange={e => set('initial_balance', e.target.value)} disabled={loadingBalance} />
             <div className="span-2" style={{ marginTop: '0.5rem' }}>
               <label className="form-label">Address</label>
               <textarea className="form-textarea" rows={2} placeholder="Home address (optional)" value={form.address} onChange={e => set('address', e.target.value)} />
@@ -62,7 +64,7 @@ export const ParentModal: React.FC<ParentModalProps> = ({
         </div>
         <div className="modal-foot">
           <Button variant="secondary" onClick={onClose}>Cancel</Button>
-          <Button onClick={onSave} isLoading={saving} disabled={!form.first_name.trim() || !form.last_name.trim() || !form.cnic.trim() || !form.contact.trim()}>
+          <Button onClick={onSave} isLoading={saving} disabled={loadingBalance || !form.first_name.trim() || !form.last_name.trim() || !form.cnic.trim() || !form.contact.trim()}>
             {editTarget ? <Edit2 size={14} /> : <Plus size={18} />} {editTarget ? 'Save Changes' : 'Save Parent'}
           </Button>
         </div>

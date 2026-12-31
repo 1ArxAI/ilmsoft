@@ -56,6 +56,8 @@ export const ParentsManager = ({
   const [page, setPage] = useState(1);
   const [editTarget, setEditTarget] = useState<Parent | null>(null);
   const [showEditModal, setShowEditModal] = useState(false);
+  const [loadingBalance, setLoadingBalance] = useState(false);
+  const [originalOpeningBalance, setOriginalOpeningBalance] = useState<number>(0);
   const [showChildModal, setShowChildModal] = useState(false);
   const [selectedParentForChild, setSelectedParentForChild] = useState<Parent | null>(null);
   const [childForm, setChildForm] = useState({ ...EMPTY_STUDENT });
@@ -153,7 +155,7 @@ export const ParentsManager = ({
     }).select('id').single();
 
     if (newParent && !error && balNum !== 0) {
-      await supabase.from('ledger').insert({
+      const { error: balErr } = await supabase.from('ledger').insert({
          school_id: schoolId,
          parent_id: newParent.id,
          entry_type: balNum > 0 ? 'debit' : 'credit',
@@ -161,6 +163,12 @@ export const ParentsManager = ({
          reference_type: 'opening_balance',
          description: 'Opening Balance'
       });
+      if (balErr) {
+        setSaving(false);
+        showFlash('Error saving opening balance: ' + balErr.message);
+        load();
+        return;
+      }
     }
 
     setSaving(false);
@@ -191,18 +199,30 @@ export const ParentsManager = ({
       initial_balance: ''
     });
     setCnicError('');
+    setLoadingBalance(true);
+    setOriginalOpeningBalance(0);
     setShowEditModal(true);
 
-    const { data } = await supabase.from('ledger').select('amount, entry_type').eq('parent_id', parent.id).eq('reference_type', 'opening_balance').maybeSingle();
-    if (data) {
-      setForm(prev => ({ ...prev, initial_balance: data.entry_type === 'debit' ? String(data.amount) : String(-data.amount) }));
+    try {
+      const { data, error } = await supabase.from('ledger').select('amount, entry_type').eq('parent_id', parent.id).eq('reference_type', 'opening_balance').maybeSingle();
+      if (!error && data) {
+        const signed = data.entry_type === 'debit' ? Number(data.amount) : -Number(data.amount);
+        setOriginalOpeningBalance(signed);
+        setForm(prev => ({ ...prev, initial_balance: String(signed) }));
+      }
+    } finally {
+      setLoadingBalance(false);
     }
   }, []);
 
   const handleEdit = async () => {
-    if (!editTarget) return;
+    if (!editTarget || loadingBalance) return;
     if (!form.first_name.trim() || !form.last_name.trim() || !form.contact.trim() || !form.cnic.trim()) {
       showFlash('Error: All fields are required');
+      return;
+    }
+    if (!isValidPhone(form.contact.trim())) {
+      showFlash('Error: Contact number must be a valid Pakistani mobile number (e.g., 03XX-XXXXXXX or 03XXXXXXXXX)');
       return;
     }
     const cnicValid = await validateCnic(form.cnic, editTarget.id);
@@ -221,10 +241,13 @@ export const ParentsManager = ({
       notes: form.notes.trim() || null,
     }).eq('id', editTarget.id);
     
-    if (!error) {
-       await supabase.from('ledger').delete().eq('parent_id', editTarget.id).eq('reference_type', 'opening_balance');
-       if (balNum !== 0) {
-         await supabase.from('ledger').insert({
+    let ledgerError: string | null = null;
+    if (!error && balNum !== originalOpeningBalance) {
+       const { error: delErr } = await supabase.from('ledger').delete().eq('parent_id', editTarget.id).eq('reference_type', 'opening_balance');
+       if (delErr) {
+         ledgerError = delErr.message;
+       } else if (balNum !== 0) {
+         const { error: insErr } = await supabase.from('ledger').insert({
            school_id: schoolId,
            parent_id: editTarget.id,
            entry_type: balNum > 0 ? 'debit' : 'credit',
@@ -232,6 +255,7 @@ export const ParentsManager = ({
            reference_type: 'opening_balance',
            description: 'Opening Balance'
          });
+         if (insErr) ledgerError = insErr.message;
        }
     }
     setSaving(false);
@@ -241,6 +265,9 @@ export const ParentsManager = ({
       } else {
         showFlash('Error: ' + error.message);
       }
+    } else if (ledgerError) {
+      showFlash('Error updating opening balance: ' + ledgerError);
+      load();
     } else {
       showFlash('Parent "' + form.first_name + ' ' + form.last_name + '" updated!');
       setShowEditModal(false);
@@ -454,7 +481,7 @@ export const ParentsManager = ({
 
       {showEditModal && editTarget && (
         <ParentModal 
-          form={form} set={set} cnicError={cnicError} saving={saving}
+          form={form} set={set} cnicError={cnicError} saving={saving} loadingBalance={loadingBalance}
           editTarget={editTarget} onClose={() => setShowEditModal(false)} onSave={handleEdit}
         />
       )}

@@ -93,7 +93,7 @@ export const TeamManager = ({ schoolId }: { schoolId: string }) => {
           throw error;
         }
       } else {
-        showFlash(`Invitation sent to ${email}`);
+        showFlash(`Invite created for ${email} — copy the link below and share it with them.`);
         setInviteEmail('');
         await loadMembers();
       }
@@ -209,7 +209,7 @@ export const TeamManager = ({ schoolId }: { schoolId: string }) => {
           </Button>
         </form>
         <p className="team-invite-hint">
-          They'll receive an invite link to create their account and join your school.
+          Copy the generated invite link below and share it with them (e.g. via WhatsApp) so they can create their account and join your school.
         </p>
       </div>
 

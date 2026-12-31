@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
+import { useSWRConfig } from 'swr';
 import { supabase } from '../../lib/supabase';
 import type { Parent, Class } from '../../hooks/useParents';
 import { Button } from '../ui/Button';
@@ -33,6 +34,7 @@ export const ParentDetailView = ({
   onPrintReceipt,
   onPaymentRecorded
 }: ParentDetailViewProps) => {
+  const { mutate: globalMutate } = useSWRConfig();
   const { flash, showFlash } = useFlashMessage();
   const [loading, setLoading] = useState(true);
   const [balance, setBalance] = useState(0);
@@ -55,6 +57,11 @@ export const ParentDetailView = ({
         supabase.from('ledger').select('id, entry_type, amount, reference_type, description, month, created_at').eq('parent_id', parent.id).order('created_at', { ascending: false }).limit(10),
         supabase.from('students').select('id, first_name, last_name, gender, registration_number, date_of_admission, current_class_id, active, monthly_fee, current_monthly_fee, discount_type, discount_value').eq('parent_id', parent.id)
       ]);
+
+      if (balRes.error) throw balRes.error;
+      if (payRes.error) throw payRes.error;
+      if (ledgerRes.error) throw ledgerRes.error;
+      if (childrenRes.error) throw childrenRes.error;
 
       setBalance(balRes.data?.balance || 0);
       setPayments(payRes.data || []);
@@ -116,6 +123,7 @@ export const ParentDetailView = ({
       
       showFlash(`Student active status updated successfully.`);
       await loadData();
+      globalMutate(key => Array.isArray(key) && key[1] === schoolId && (key[0] === 'parent-dues' || key[0] === 'fee-stats' || key[0] === 'ledger-parents'));
       if (onPaymentRecorded) {
         onPaymentRecorded();
       }
@@ -150,6 +158,7 @@ export const ParentDetailView = ({
       setAmount('');
       setNotes('');
       await loadData();
+      globalMutate(key => Array.isArray(key) && key[1] === schoolId && (key[0] === 'parent-dues' || key[0] === 'fee-stats' || key[0] === 'ledger-parents'));
       if (onPaymentRecorded) {
         onPaymentRecorded();
       }
@@ -174,11 +183,12 @@ export const ParentDetailView = ({
     );
   }
 
-  // Derived Numbers
-  const totalMonthlyFee = children.reduce((sum, child) => sum + (child.current_monthly_fee || 0), 0);
-  const totalDiscount = children.reduce((sum, child) => {
-    const gross = child.monthly_fee || 0;
-    const net = child.current_monthly_fee || 0;
+  // Derived Numbers (active children only — deactivated children are not billed)
+  const activeChildren = children.filter(c => c.active);
+  const totalMonthlyFee = activeChildren.reduce((sum, child) => sum + (Number(child.current_monthly_fee) || 0), 0);
+  const totalDiscount = activeChildren.reduce((sum, child) => {
+    const gross = Number(child.monthly_fee) || 0;
+    const net = Number(child.current_monthly_fee) || 0;
     return sum + Math.max(0, gross - net);
   }, 0);
 
@@ -256,7 +266,7 @@ export const ParentDetailView = ({
               <div className="manager-stat-info">
                 <div className="manager-stat-label">Monthly Fee</div>
                 <div className="manager-stat-value">Rs. {totalMonthlyFee.toLocaleString()}</div>
-                <div className="manager-stat-sub">For {children.length} active children</div>
+                <div className="manager-stat-sub">For {activeChildren.length} active {activeChildren.length === 1 ? 'child' : 'children'}</div>
               </div>
             </div>
             <div className="manager-stat-card purple">

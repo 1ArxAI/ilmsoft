@@ -181,7 +181,7 @@ export const StudentsManager = ({
               </div>
             )}
           </div>
-          {isOwner && <Button onClick={openAdd}><Plus size={18} /> Add Student</Button>}
+          <Button onClick={openAdd}><Plus size={18} /> Add Student</Button>
         </div>
       </div>
 

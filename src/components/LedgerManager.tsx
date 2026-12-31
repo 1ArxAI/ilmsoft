@@ -80,6 +80,7 @@ export const LedgerManager = ({
           students (
             id,
             active,
+            monthly_fee,
             current_monthly_fee,
             discount_type,
             discount_value,
@@ -103,18 +104,13 @@ export const LedgerManager = ({
         const activeStudents = (p.students as any[])?.filter(s => s.active) || [];
         const child_count = activeStudents.length;
 
-        // Calculate monthly discount
-        // Since current_monthly_fee is already class_fee - discount_amount,
-        // we can find discount_amount if we know the base fee.
-        // For simplicity, we'll calculate it based on the discount_type/value
+        // Calculate monthly discount directly from stored gross (monthly_fee) minus net (current_monthly_fee).
+        // Avoids division by zero (NaN) for 100% scholarships.
         let monthly_discount = 0;
         activeStudents.forEach(s => {
-          if (s.discount_type === 'percentage') {
-            const baseFee = s.current_monthly_fee / (1 - (s.discount_value / 100));
-            monthly_discount += baseFee - s.current_monthly_fee;
-          } else if (s.discount_type === 'amount') {
-            monthly_discount += s.discount_value;
-          }
+          const gross = Number(s.monthly_fee) || 0;
+          const net = Number(s.current_monthly_fee) || 0;
+          monthly_discount += Math.max(0, gross - net);
         });
 
         return {
@@ -160,14 +156,16 @@ export const LedgerManager = ({
   const loadLedger = async (parentId: string) => {
     setEntriesLoading(true);
     try {
-      const { data, error } = await supabase
+      const { data, error } = await fetchAll((from, to) => supabase
         .from('ledger')
         .select('id, entry_type, amount, reference_type, reference_id, description, month, created_at')
+        .eq('school_id', schoolId)
         .eq('parent_id', parentId)
-        .order('created_at', { ascending: false });
+        .order('created_at', { ascending: false }).order('id')
+        .range(from, to));
 
       if (error) throw error;
-      setLedgerEntries(data || []);
+      setLedgerEntries((data as LedgerEntry[]) || []);
     } catch (err: any) {
       showFlash('Error: ' + err.message);
     } finally {

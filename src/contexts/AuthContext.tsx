@@ -52,7 +52,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       // One round trip: the membership row with its school embedded.
       const { data: member } = await supabase
         .from('school_members')
-        .select('role, schools:school_id(id, user_id, school_name, contact, email, logo_url, primary_color, secondary_color, tertiary_color, total_credits, credit_expires_at, created_at)')
+        .select('role, schools:school_id(id, user_id, school_name, contact, email, address, logo_url, primary_color, secondary_color, tertiary_color, total_credits, credit_expires_at, created_at)')
         .eq('user_id', userId)
         .eq('status', 'active')
         .order('role', { ascending: false })   // 'owner' before 'manager'
@@ -71,7 +71,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       // Step 2: Fallback — check if user owns a school (backward compat)
       const { data, error } = await supabase
         .from('schools')
-        .select('id, user_id, school_name, contact, email, logo_url, primary_color, secondary_color, tertiary_color, total_credits, credit_expires_at, created_at')
+        .select('id, user_id, school_name, contact, email, address, logo_url, primary_color, secondary_color, tertiary_color, total_credits, credit_expires_at, created_at')
         .eq('user_id', userId)
         .single();
 

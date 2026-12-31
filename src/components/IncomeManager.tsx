@@ -131,12 +131,18 @@ export const IncomeManager = ({ schoolId, role }: IncomeManagerProps) => {
           .from('income_records')
           .update(payload)
           .eq('id', editingId);
-        if (error) showFlash('Error updating: ' + error.message);
-        else showFlash('Income record updated successfully');
+        if (error) {
+          showFlash('Error updating: ' + error.message);
+          return;
+        }
+        showFlash('Income record updated successfully');
       } else {
         const { error } = await supabase.from('income_records').insert(payload);
-        if (error) showFlash('Error creating: ' + error.message);
-        else showFlash('Income record created successfully');
+        if (error) {
+          showFlash('Error creating: ' + error.message);
+          return;
+        }
+        showFlash('Income record created successfully');
       }
 
       resetForm();
@@ -207,8 +213,8 @@ export const IncomeManager = ({ schoolId, role }: IncomeManagerProps) => {
   };
 
   const filteredRecords = useMemo(() => records.filter(r => {
-    const matchesSearch = r.description.toLowerCase().includes(searchQuery.toLowerCase()) ||
-                         r.category_name?.toLowerCase().includes(searchQuery.toLowerCase());
+    const matchesSearch = (r.description || '').toLowerCase().includes(searchQuery.toLowerCase()) ||
+                         (r.category_name || '').toLowerCase().includes(searchQuery.toLowerCase());
     const matchesCategory = filterCategory === 'all' || r.category_id === filterCategory;
     return matchesSearch && matchesCategory;
   }), [records, searchQuery, filterCategory]);

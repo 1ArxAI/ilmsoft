@@ -47,8 +47,17 @@ function currentMonthStr(): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
 }
 
+function localDateStr(d: Date): string {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
 function todayStr(): string {
-  return new Date().toISOString().split('T')[0];
+  return localDateStr(new Date());
+}
+
+function localMonthStartIso(cm: string): string {
+  const [y, m] = cm.split('-').map(Number);
+  return new Date(y, m - 1, 1, 0, 0, 0, 0).toISOString();
 }
 
 function formatPKR(n: number): string {
@@ -207,13 +216,13 @@ export const FeeStatsManager = ({
           .eq('school_id', schoolId)
           .eq('month', cm).order('id').range(from, to)),
         
-        // 2. All Ledger Payments (this month and today)
+        // 2. All Ledger Payments (this month and today — using local timezone start so PKT midnight–05:00 isn't dropped)
         fetchAll((from, to) => supabase
           .from('ledger')
           .select('parent_id, amount, created_at, month')
           .eq('school_id', schoolId)
           .eq('reference_type', 'payment')
-          .or(`month.eq.${cm},created_at.gte.${cm}-01T00:00:00`).order('id').range(from, to)),
+          .or(`month.eq.${cm},created_at.gte.${localMonthStartIso(cm)}`).order('id').range(from, to)),
 
         // 3. Classes info for labeling
         supabase
@@ -233,6 +242,11 @@ export const FeeStatsManager = ({
           .lt('balance', 0)
           .eq('parents.is_active', true).order('parent_id').range(from, to))
       ]);
+
+      if (feesRes.error) throw new Error(feesRes.error.message);
+      if (ledgerRes.error) throw new Error(ledgerRes.error.message);
+      if (classesRes.error) throw new Error(classesRes.error.message);
+      if (balancesRes.error) throw new Error(balancesRes.error.message);
 
       const monthlyFees = feesRes.data || [];
       const ledgerPayments = ledgerRes.data || [];
@@ -256,8 +270,8 @@ export const FeeStatsManager = ({
       });
       const receivedTotal = thisMonthLedger.reduce((sum, l) => sum + N(l.amount), 0);
 
-      /* ── KPI: Collected Today ── */
-      const todayLedger = ledgerPayments.filter(l => l.created_at.startsWith(today));
+      /* ── KPI: Collected Today (local calendar day) ── */
+      const todayLedger = ledgerPayments.filter(l => localDateStr(new Date(l.created_at)) === today);
       const collectedTodayTotal = todayLedger.reduce((sum, l) => sum + N(l.amount), 0);
 
       /* ── Class-wise Breakdown ── */

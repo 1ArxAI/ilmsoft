@@ -1,5 +1,5 @@
 import React, { lazy, Suspense } from 'react';
-import { BrowserRouter as Router, Routes, Route, Navigate, useLocation } from 'react-router-dom';
+import { BrowserRouter as Router, Routes, Route, Navigate, Link, useLocation } from 'react-router-dom';
 import { SWRConfig } from 'swr';
 import { AuthProvider, useAuth } from './contexts/AuthContext';
 import { Navbar } from './components/layout/Navbar';
@@ -26,6 +26,14 @@ const ProtectedRoute = ({ children }: { children: React.ReactNode }) => {
   return <Suspense fallback={<Spinner />}>{children}</Suspense>;
 };
 
+const NotFound = () => (
+  <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', minHeight: '60vh', gap: '0.75rem', padding: '2rem', textAlign: 'center' }}>
+    <h2 style={{ fontSize: '1.75rem', margin: 0 }}>Page not found</h2>
+    <p style={{ color: 'var(--text-muted)', margin: 0 }}>The page you requested does not exist.</p>
+    <Link to="/" style={{ marginTop: '0.5rem', color: 'var(--primary)', fontWeight: 600 }}>Return to Home</Link>
+  </div>
+);
+
 function AppContent() {
   const location = useLocation();
   // Dashboard and admin are full-screen apps — no public navbar
@@ -47,6 +55,7 @@ function AppContent() {
           <Route path="/dashboard/*" element={<ProtectedRoute><Dashboard /></ProtectedRoute>} />
           <Route path="/admin/school/:id" element={<ProtectedRoute><AdminSchoolInsights /></ProtectedRoute>} />
           <Route path="/admin/*"     element={<ProtectedRoute><AdminDashboard /></ProtectedRoute>} />
+          <Route path="*"            element={<NotFound />} />
         </Routes>
       </main>
     </div>

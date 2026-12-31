@@ -70,7 +70,7 @@ export const SchoolProfileManager = ({ schoolId, role }: { schoolId: string; rol
         school_name: profile.school_name || '',
         contact: profile.contact || '',
         email: profile.email || '',
-        address: (profile as any).address || '',
+        address: profile.address || '',
         logo_url: profile.logo_url || '',
         primary_color: profile.primary_color || '#1a237e',
         secondary_color: profile.secondary_color || '#947029',
@@ -86,14 +86,15 @@ export const SchoolProfileManager = ({ schoolId, role }: { schoolId: string; rol
   const handleLogoSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    if (!file.type.startsWith('image/')) { showFlash('Please select an image file'); return; }
+    const ALLOWED_LOGO_TYPES = ['image/png', 'image/jpeg', 'image/webp', 'image/gif'];
+    if (!ALLOWED_LOGO_TYPES.includes(file.type)) { showFlash('Please select a PNG, JPEG, WebP, or GIF image'); return; }
     // Increased size limit to 2MB for storage backend instead of 512KB for base64
     if (file.size > 2 * 1024 * 1024) { showFlash('Logo must be under 2 MB'); return; }
 
     setUploading(true);
     try {
-      const fileExt = file.name.split('.').pop();
-      const fileName = `${schoolId}-${Math.random()}.${fileExt}`;
+      const fileExt = (file.name.split('.').pop() || 'png').toLowerCase().replace(/[^a-z0-9]/g, '');
+      const fileName = `${schoolId}/${crypto.randomUUID()}.${fileExt}`;
       
       const { data, error: uploadError } = await supabase.storage
         .from('logos')
@@ -160,7 +161,7 @@ export const SchoolProfileManager = ({ schoolId, role }: { schoolId: string; rol
     form.school_name !== (profile?.school_name || '') ||
     form.contact !== (profile?.contact || '') ||
     form.email !== (profile?.email || '') ||
-    form.address !== ((profile as any)?.address || '') ||
+    form.address !== (profile?.address || '') ||
     form.logo_url !== (profile?.logo_url || '') ||
     form.primary_color !== (profile?.primary_color || '#1a237e') ||
     form.secondary_color !== (profile?.secondary_color || '#947029') ||

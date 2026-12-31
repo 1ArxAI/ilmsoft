@@ -14,7 +14,7 @@ import './Auth.css';
 export const JoinInvite = () => {
   const { token } = useParams<{ token: string }>();
   const navigate = useNavigate();
-  const { session } = useAuth();
+  const { session, refreshProfile, signOut } = useAuth();
 
   const [inviteInfo, setInviteInfo]       = useState<{ school_name: string; email: string } | null>(null);
   const [loading, setLoading]             = useState(true);
@@ -41,12 +41,18 @@ export const JoinInvite = () => {
     });
   }, [token]);
 
-  /* ── Step 2: If already logged in, claim invite ───────────── */
+  const wrongAccountEmail =
+    session?.user?.email && inviteInfo?.email &&
+    session.user.email.toLowerCase() !== inviteInfo.email.toLowerCase()
+      ? session.user.email
+      : null;
+
+  /* ── Step 2: If already logged in as the invited email, claim invite ── */
   useEffect(() => {
-    if (session?.user && inviteInfo && !signupDone) {
+    if (session?.user && inviteInfo && !signupDone && !wrongAccountEmail) {
       handleClaim();
     }
-  }, [session?.user, inviteInfo]);
+  }, [session?.user, inviteInfo, wrongAccountEmail]);
 
   const handleClaim = async () => {
     if (!token) return;
@@ -57,6 +63,7 @@ export const JoinInvite = () => {
       if (error || !schoolId) {
         setError(error?.message || 'Could not accept invitation. The link may have expired.');
       } else {
+        await refreshProfile();
         setSignupDone(true);
         // Navigate to dashboard after a short delay
         setTimeout(() => navigate('/dashboard', { replace: true }), 1500);
@@ -106,6 +113,31 @@ export const JoinInvite = () => {
 
     setSigningUp(false);
   };
+
+  /* ── Signed in as a different account ──────────────────────── */
+  if (wrongAccountEmail && inviteInfo) {
+    return (
+      <div className="auth-page">
+        <div className="auth-form-panel">
+          <div className="auth-form-wrap animate-fade-up" style={{ textAlign: 'center', maxWidth: 440 }}>
+            <div style={{ display: 'flex', justifyContent: 'center', marginBottom: '1.5rem' }}>
+              <div style={{ width: 64, height: 64, borderRadius: '50%', background: 'var(--warning-light)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                <AlertTriangle size={28} color="var(--warning)" />
+              </div>
+            </div>
+            <h2>Wrong Account Signed In</h2>
+            <p style={{ color: 'var(--text-muted)', margin: '1rem 0' }}>
+              This invitation to <strong>{inviteInfo.school_name}</strong> was sent to <strong>{inviteInfo.email}</strong>,
+              but you are signed in as <strong>{wrongAccountEmail}</strong>.
+            </p>
+            <Button size="lg" onClick={async () => { await signOut(); }}>
+              Sign Out &amp; Continue
+            </Button>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   /* ── Already logged in claiming ────────────────────────────── */
   if (claiming) {

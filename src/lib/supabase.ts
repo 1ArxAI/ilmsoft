@@ -35,6 +35,7 @@ export type SchoolProfile = {
   school_name: string;
   contact: string;
   email: string;
+  address?: string | null;
   logo_url: string;
   primary_color: string;
   secondary_color: string;

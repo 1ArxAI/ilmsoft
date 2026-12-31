@@ -146,9 +146,11 @@ export const TeachersManager = ({ schoolId, role }: { schoolId: string; role?: R
             <Search size={16} />
             <input placeholder="Search by name…" value={search} onChange={e => setSearch(e.target.value)} />
           </div>
-          <Button onClick={() => { setForm({ ...EMPTY }); setEditTarget(null); setShowModal(true); }}>
-            <Plus size={18} /> Add Person
-          </Button>
+          {isOwner && (
+            <Button onClick={() => { setForm({ ...EMPTY }); setEditTarget(null); setShowModal(true); }}>
+              <Plus size={18} /> Add Person
+            </Button>
+          )}
         </div>
       </div>
 
@@ -159,8 +161,8 @@ export const TeachersManager = ({ schoolId, role }: { schoolId: string; role?: R
         <div className="empty-state">
           <GraduationCap size={52} />
           <p>{records.length === 0 ? 'No teachers or staff yet' : 'No results found'}</p>
-          <small>{records.length === 0 ? 'Click "Add Person" to register your first teacher or staff member' : ''}</small>
-          {records.length === 0 && <Button onClick={() => setShowModal(true)}><Plus size={18} /> Add First Person</Button>}
+          <small>{records.length === 0 && isOwner ? 'Click "Add Person" to register your first teacher or staff member' : ''}</small>
+          {records.length === 0 && isOwner && <Button onClick={() => setShowModal(true)}><Plus size={18} /> Add First Person</Button>}
         </div>
       ) : (
         <div className="card-grid">

@@ -156,7 +156,8 @@ export const AdminDashboard = () => {
     const { error } = await supabase
       .from('credit_requests')
       .update({ status: 'rejected', admin_notes: rejectModal.notes })
-      .eq('id', rejectModal.id);
+      .eq('id', rejectModal.id)
+      .eq('status', 'pending');
     setProcessingId(null);
     setRejectModal(null);
     if (error) showFlash('Reject failed: ' + error.message);
