@@ -61,7 +61,8 @@ export const ResultCardPrinter: React.FC<ResultCardPrinterProps> = ({
 
         const subjectRows = subjects.map((sub: string) => {
           const obtained = marks[sub] !== undefined ? marks[sub] : '-';
-          const max = totalMarksConfig[sub] || 100;
+          const configuredMax = totalMarksConfig[sub];
+          const max = configuredMax !== undefined && configuredMax !== null ? Number(configuredMax) : 0;
           
           if (typeof obtained === 'number') {
             totalObtained += obtained;
@@ -72,7 +73,7 @@ export const ResultCardPrinter: React.FC<ResultCardPrinterProps> = ({
             name: sub,
             obtained,
             max,
-            percentage: typeof obtained === 'number' ? ((obtained / max) * 100).toFixed(1) : '-'
+            percentage: typeof obtained === 'number' && max > 0 ? ((obtained / max) * 100).toFixed(1) : '-'
           };
         });
 
@@ -131,6 +132,8 @@ export const ResultCardPrinter: React.FC<ResultCardPrinterProps> = ({
           page-break-after: always;
           font-family: 'Inter', sans-serif;
           overflow: hidden;
+          -webkit-print-color-adjust: exact;
+          print-color-adjust: exact;
         }
 
         .result-card-page-border {
@@ -207,8 +210,8 @@ export const ResultCardPrinter: React.FC<ResultCardPrinterProps> = ({
           position: relative;
           z-index: 20;
           padding: 15px;
-          background: rgba(248, 250, 252, 0.6);
-          border: 1px solid #e2e8f0;
+          background: rgba(248, 250, 252, 0.75);
+          border: 1px solid #94a3b8;
           border-left: 5px solid var(--school-primary);
         }
 
@@ -216,13 +219,13 @@ export const ResultCardPrinter: React.FC<ResultCardPrinterProps> = ({
           display: flex;
           flex-direction: row;
           justify-content: space-between;
-          border-bottom: 1px dotted #cbd5e1;
+          border-bottom: 1px dotted #94a3b8;
         }
 
         .profile-label {
           font-size: 0.7rem;
           font-weight: 800;
-          color: #64748b !important;
+          color: #475569 !important;
         }
 
         .profile-value {
@@ -237,6 +240,7 @@ export const ResultCardPrinter: React.FC<ResultCardPrinterProps> = ({
           position: relative;
           z-index: 20;
           margin-bottom: 30px;
+          border: 1.5px solid #334155;
         }
 
         .academic-table th {
@@ -246,11 +250,16 @@ export const ResultCardPrinter: React.FC<ResultCardPrinterProps> = ({
           text-align: left;
           font-family: 'Cinzel', serif;
           font-size: 0.75rem;
+          border: 1px solid #334155;
+        }
+
+        .academic-table tbody tr:nth-child(even):not(.total-row) {
+          background: #f8fafc;
         }
 
         .academic-table td {
           padding: 8px 10px;
-          border: 1px solid #cbd5e1;
+          border: 1px solid #64748b;
         }
 
         .total-row {
@@ -261,6 +270,13 @@ export const ResultCardPrinter: React.FC<ResultCardPrinterProps> = ({
           font-weight: 800;
           color: var(--school-primary) !important;
           border-top: 2px solid var(--school-primary);
+          border-bottom: 1.5px solid #334155;
+        }
+
+        .remarks-box {
+          border: 1px solid #64748b;
+          height: 60px;
+          padding: 10px;
         }
 
         .footer-signatures {
@@ -274,7 +290,7 @@ export const ResultCardPrinter: React.FC<ResultCardPrinterProps> = ({
 
         .sig-box { text-align: center; }
         .sig-line {
-          border-top: 1px solid var(--school-secondary);
+          border-top: 1.25px solid #334155;
           margin-top: 35px;
           padding-top: 5px;
           font-size: 0.75rem;
@@ -284,9 +300,16 @@ export const ResultCardPrinter: React.FC<ResultCardPrinterProps> = ({
 
         @media print {
           body > *:not(.receipt-print-overlay) { display: none !important; }
-          body { background: white !important; }
+          body { background: white !important; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
           .receipt-print-overlay { position: static !important; padding: 0 !important; background: white !important; }
           .result-card-page { margin: 0 !important; box-shadow: none !important; width: 210mm !important; height: 297mm !important; }
+          .academic-table { border: 1.5px solid #1e293b !important; }
+          .academic-table th { border: 1px solid #1e293b !important; }
+          .academic-table td { border: 1px solid #475569 !important; }
+          .total-row td { border-top: 2px solid var(--school-primary) !important; border-bottom: 1.5px solid #1e293b !important; }
+          .student-profile { border-color: #64748b !important; }
+          .profile-item { border-bottom-color: #64748b !important; }
+          .remarks-box { border: 1px solid #475569 !important; }
           .print-controls { display: none !important; }
           .result-card-page:last-child { page-break-after: avoid !important; }
         }
@@ -367,7 +390,7 @@ export const ResultCardPrinter: React.FC<ResultCardPrinterProps> = ({
                     <td style={{ fontWeight: 600 }}>{sub.name}</td>
                     <td style={{ textAlign: 'center' }}>{sub.max}</td>
                     <td style={{ textAlign: 'center', fontWeight: 800, color: 'var(--school-primary)' }}>{sub.obtained}</td>
-                    <td style={{ textAlign: 'center' }}>{sub.percentage}%</td>
+                    <td style={{ textAlign: 'center' }}>{sub.percentage === '-' ? '—' : `${sub.percentage}%`}</td>
                   </tr>
                 ))}
                 <tr className="total-row">
@@ -380,8 +403,8 @@ export const ResultCardPrinter: React.FC<ResultCardPrinterProps> = ({
             </table>
 
             <div style={{ position: 'relative', zIndex: 20 }}>
-              <div style={{ fontWeight: 800, fontSize: '0.7rem', color: '#64748b', marginBottom: '5px' }}>TEACHER'S REMARKS</div>
-              <div style={{ border: '1px solid #cbd5e1', height: '60px', padding: '10px' }}></div>
+              <div style={{ fontWeight: 800, fontSize: '0.7rem', color: '#475569', marginBottom: '5px' }}>TEACHER'S REMARKS</div>
+              <div className="remarks-box"></div>
             </div>
 
             <div className="footer-signatures">

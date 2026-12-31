@@ -1,6 +1,8 @@
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import useSWR from 'swr';
 import { supabase, fetchAll } from '../lib/supabase';
+import { buildWhatsAppUrl } from '../lib/whatsapp';
+import { useAuth } from '../contexts/AuthContext';
 import {
   TrendingUp, Calendar, Clock, Search, Users, AlertCircle, X,
 } from 'lucide-react';
@@ -185,6 +187,7 @@ export const FeeStatsManager = ({
   schoolId: string; 
   onAction: (parentId: string, tab: 'fees-payment' | 'fees-view' | 'print' | 'people-parents') => void 
 }) => {
+  const { profile } = useAuth();
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
@@ -560,6 +563,21 @@ export const FeeStatsManager = ({
                         >
                           Print
                         </button>
+                        {(() => {
+                          const schoolName = profile?.school_name || 'School';
+                          const reminderMsg = `Assalam-o-Alaikum ${row.name},\nThis is a gentle fee reminder from ${schoolName}. Your current outstanding balance is Rs ${row.balance.toLocaleString()}.\nPlease submit at your earliest convenience. Thank you!`;
+                          const waUrl = buildWhatsAppUrl(row.contact, reminderMsg);
+                          if (!waUrl) return null;
+                          return (
+                            <button
+                              className="fss-action-btn remind"
+                              onClick={() => window.open(waUrl, '_blank', 'noopener,noreferrer')}
+                              title="Send WhatsApp Fee Reminder"
+                            >
+                              Remind
+                            </button>
+                          );
+                        })()}
                       </div>
                     </td>
                   </tr>

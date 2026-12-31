@@ -4,7 +4,7 @@
 
 [build.environment]
   NODE_VERSION = "22.12.0"
-  ENABLE_CACHE = "0"
+  ENABLE_CACHE = "1"
 
 [[redirects]]
   from = "/*"

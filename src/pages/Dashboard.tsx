@@ -410,16 +410,33 @@ export const Dashboard = () => {
         {/* ─── Content ─── */}
         <div className="dash-content">
           {creditExpired && tab !== 'buy' && (
-            <div className="alert-banner" style={{ marginBottom: '1rem', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '1rem', flexWrap: 'wrap' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+            <div className="alert-banner" style={{ marginBottom: '1.25rem', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap' }}>
+              <div style={{ display: 'flex', alignItems: 'flex-start', gap: '0.75rem' }}>
                 <AlertTriangle size={20} />
                 <div>
                   <strong>Read-Only Mode</strong>
-                  <p style={{ margin: 0 }}>Your subscription has expired. You can still view and print all records; renew credits to resume adding or editing data.</p>
+                  <p>Your subscription has expired. You can still view and print all records; renew credits to resume adding or editing data.</p>
                 </div>
               </div>
               {isOwner && (
                 <Button size="sm" onClick={() => changeTab('buy')}>
+                  <CreditCard size={14} /> Renew Credits
+                </Button>
+              )}
+            </div>
+          )}
+
+          {!creditExpired && daysLeft > 0 && daysLeft <= 7 && tab !== 'buy' && (
+            <div className="alert-banner warning" style={{ marginBottom: '1.25rem', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap' }}>
+              <div style={{ display: 'flex', alignItems: 'flex-start', gap: '0.75rem' }}>
+                <Clock size={20} />
+                <div>
+                  <strong>Subscription expires in {daysLeft} {daysLeft === 1 ? 'day' : 'days'}</strong>
+                  <p>Renew credits ahead of time to keep recording payments and generating monthly fees without interruption.</p>
+                </div>
+              </div>
+              {isOwner && (
+                <Button size="sm" variant="outline" onClick={() => changeTab('buy')}>
                   <CreditCard size={14} /> Renew Credits
                 </Button>
               )}
@@ -445,7 +462,7 @@ export const Dashboard = () => {
                         <span className="hero-action-sub">Register a guardian</span>
                       </div>
                     </button>
-                    <button className="hero-action-btn blue" onClick={() => changeTab('people-parents')}>
+                    <button className="hero-action-btn blue" onClick={() => changeTab('people-students')}>
                       <div className="hero-action-icon"><GraduationCap size={28} /></div>
                       <div className="hero-action-content">
                         <span className="hero-action-label">Add Student</span>

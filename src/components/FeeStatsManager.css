@@ -517,6 +517,19 @@
   box-shadow: 0 4px 12px rgba(16, 185, 129, 0.2);
 }
 
+.fss-action-btn.remind {
+  background: var(--surface);
+  border-color: var(--success);
+  color: var(--success);
+}
+
+.fss-action-btn.remind:hover {
+  background: var(--success);
+  color: #fff;
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(16, 185, 129, 0.2);
+}
+
 /* ── Responsive ──────────────────────────────────────────────────── */
 @media (max-width: 900px) {
   .fss-kpi-grid { grid-template-columns: 1fr 1fr; }

@@ -8,12 +8,12 @@ import { Home } from './pages/Home';
 import { Login } from './pages/Login';
 import { Signup } from './pages/Signup';
 import { JoinInvite } from './pages/JoinInvite';
-import { Dashboard } from './pages/Dashboard';
 import { ResetPassword } from './pages/ResetPassword';
 import { UpdatePassword } from './pages/UpdatePassword';
 import './App.css';
 
-// Platform-admin pages are only ever opened by the platform admin; school users never download them.
+// Lazy-load heavy app shells so visitors on Home / Login / Signup don't download dashboard & admin code.
+const Dashboard = lazy(() => import('./pages/Dashboard').then(m => ({ default: m.Dashboard })));
 const AdminDashboard = lazy(() => import('./pages/AdminDashboard').then(m => ({ default: m.AdminDashboard })));
 const AdminSchoolInsights = lazy(() => import('./pages/AdminSchoolInsights').then(m => ({ default: m.AdminSchoolInsights })));
 

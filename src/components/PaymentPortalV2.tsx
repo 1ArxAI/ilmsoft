@@ -1,11 +1,13 @@
 import { sanitizeSearchTerm } from '../lib/validation';
+import { buildWhatsAppUrl } from '../lib/whatsapp';
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { useSWRConfig } from 'swr';
 import { supabase, fetchAll } from '../lib/supabase';
+import { useAuth } from '../contexts/AuthContext';
 import { Button } from './ui/Button';
 import { 
     Search, CreditCard, CheckCircle, AlertCircle, 
-    ArrowLeft, Loader2, DollarSign, Printer 
+    ArrowLeft, Loader2, DollarSign, Printer, MessageCircle
 } from 'lucide-react';
 import { useFlashMessage } from '../hooks/useFlashMessage';
 import { useDebounce } from '../hooks/useDebounce';
@@ -28,6 +30,7 @@ export const PaymentPortalV2 = ({
   initialParentId?: string;
   onPrintReceipt?: (pid: string) => void;
 }) => {
+  const { profile } = useAuth();
   const { mutate: globalMutate } = useSWRConfig();
   const { flash, showFlash } = useFlashMessage();
   const [loading, setLoading] = useState(true);
@@ -41,7 +44,7 @@ export const PaymentPortalV2 = ({
   const [method, setMethod] = useState('cash');
   const [notes, setNotes] = useState('');
   const [saving, setSaving] = useState(false);
-  const [lastPaymentId, setLastPaymentId] = useState<string | null>(null);
+  const [lastPayment, setLastPayment] = useState<{ id: string; amount: number; method: string; balanceAfter: number } | null>(null);
 
   const loadParents = useCallback(async () => {
     setLoading(true);
@@ -54,6 +57,7 @@ export const PaymentPortalV2 = ({
           parent_balances ( balance )
         `)
         .eq('school_id', schoolId)
+        .eq('is_active', true)
         .or(`first_name.ilike.%${term}%,last_name.ilike.%${term}%,contact.ilike.%${term}%`)
         .order('first_name').order('id')
         .range(from, to));
@@ -102,12 +106,13 @@ export const PaymentPortalV2 = ({
 
     setSaving(true);
     try {
+      const paidAmount = parseFloat(amount);
       const { data: inserted, error } = await supabase
         .from('payments')
         .insert([{
           school_id: schoolId,
           parent_id: selectedParent.id,
-          received_amount: parseFloat(amount),
+          received_amount: paidAmount,
           payment_method: method,
           notes: notes,
           received_at: new Date().toISOString()
@@ -117,9 +122,6 @@ export const PaymentPortalV2 = ({
 
       if (error) throw error;
 
-      if (inserted) {
-        setLastPaymentId(inserted.id);
-      }
       showFlash('Payment recorded successfully!');
       setAmount('');
       setNotes('');
@@ -130,8 +132,12 @@ export const PaymentPortalV2 = ({
         .eq('parent_id', selectedParent.id)
         .single();
       
+      const updatedBalance = newBal ? Number(newBal.balance) : selectedParent.balance + paidAmount;
       if (newBal) {
-        setSelectedParent({ ...selectedParent, balance: newBal.balance });
+        setSelectedParent({ ...selectedParent, balance: updatedBalance });
+      }
+      if (inserted) {
+        setLastPayment({ id: inserted.id, amount: paidAmount, method, balanceAfter: updatedBalance });
       }
       loadParents(); // Refresh list too
       globalMutate(key => Array.isArray(key) && key[1] === schoolId && (key[0] === 'parent-dues' || key[0] === 'fee-stats' || key[0] === 'ledger-parents'));
@@ -216,7 +222,7 @@ export const PaymentPortalV2 = ({
                       Rs. {p.balance.toLocaleString()}
                     </td>
                     <td style={{ textAlign: 'center' }}>
-                      <Button size="sm" variant="outline" onClick={() => setSelectedParent(p)}>
+                      <Button size="sm" variant="outline" onClick={() => { setSelectedParent(p); setAmount(''); setNotes(''); setLastPayment(null); }}>
                         Collect Payment
                       </Button>
                     </td>
@@ -228,32 +234,53 @@ export const PaymentPortalV2 = ({
         </div>
       ) : (
         <div className="record-card" style={{ gridColumn: 'span 2', display: 'block' }}>
-            <Button variant="ghost" onClick={() => setSelectedParent(null)} style={{ marginBottom: '1rem' }}>
+            <Button variant="ghost" onClick={() => { setSelectedParent(null); setLastPayment(null); }} style={{ marginBottom: '1rem' }}>
               <ArrowLeft size={18} /> Back to List
             </Button>
             
-            <div style={{ marginBottom: '2rem' }}>
+            <div style={{ marginBottom: '1.5rem' }}>
               <h3 style={{ margin: 0 }}>Collecting for {selectedParent.first_name} {selectedParent.last_name}</h3>
-              <p style={{ color: 'var(--text-muted)' }}>
+              <p style={{ color: 'var(--text-muted)', marginTop: '0.25rem' }}>
                 Current Balance: <strong style={{ color: selectedParent.balance < 0 ? 'var(--danger)' : 'var(--success)' }}>
-                  Rs. {selectedParent.balance.toLocaleString()}
+                  {selectedParent.balance < 0
+                    ? `Rs. ${Math.round(-selectedParent.balance).toLocaleString()} due`
+                    : selectedParent.balance > 0
+                      ? `Rs. ${Math.round(selectedParent.balance).toLocaleString()} advance`
+                      : 'Rs. 0 (Cleared)'}
                 </strong>
               </p>
             </div>
 
             <form onSubmit={handleRecordPayment} className="form-grid">
               <div className="form-group">
-                <label className="form-label">Amount Received (PKR)</label>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem', marginBottom: '6px' }}>
+                  <label className="form-label" style={{ marginBottom: 0 }}>Amount Received (PKR)</label>
+                  {selectedParent.balance < 0 && (
+                    <button
+                      type="button"
+                      className="rec-badge teacher"
+                      style={{ border: 'none', cursor: 'pointer' }}
+                      onClick={() => {
+                        setAmount(String(Math.round(-selectedParent.balance)));
+                        setLastPayment(null);
+                      }}
+                    >
+                      Fill full due (Rs {Math.round(-selectedParent.balance).toLocaleString()})
+                    </button>
+                  )}
+                </div>
                 <input
                   type="number"
                   required
+                  min="1"
+                  step="any"
                   className="form-input"
                   value={amount}
                   onChange={(e) => {
                     setAmount(e.target.value);
-                    setLastPaymentId(null); // Reset when starting new entry
+                    setLastPayment(null); // Reset when starting new entry
                   }}
-                  placeholder="0.00"
+                  placeholder="0"
                 />
               </div>
 
@@ -282,27 +309,52 @@ export const PaymentPortalV2 = ({
                 />
               </div>
 
-              <div className="span-2" style={{ display: 'flex', gap: '1rem' }}>
+              <div className="span-2" style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap' }}>
                 <Button 
                   type="submit" 
                   variant="primary" 
-                  style={{ flex: 1 }}
+                  style={{ flex: '1 1 200px' }}
                   isLoading={saving}
                 >
-                  <DollarSign size={18} style={{ marginRight: '8px' }} />
+                  <DollarSign size={18} />
                   Record Payment
                 </Button>
                 
-                {lastPaymentId && (
-                  <Button 
-                    type="button"
-                    variant="outline" 
-                    style={{ flex: 1 }}
-                    onClick={() => onPrintReceipt?.(lastPaymentId)}
-                  >
-                    <Printer size={18} style={{ marginRight: '8px' }} />
-                    Print Receipt
-                  </Button>
+                {lastPayment && (
+                  <>
+                    <Button 
+                      type="button"
+                      variant="outline" 
+                      style={{ flex: '1 1 160px' }}
+                      onClick={() => onPrintReceipt?.(lastPayment.id)}
+                    >
+                      <Printer size={18} />
+                      Print Receipt
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      style={{ flex: '1 1 180px', borderColor: 'var(--success)', color: 'var(--success)' }}
+                      onClick={() => {
+                        const schoolName = profile?.school_name || 'School';
+                        const statusLine = lastPayment.balanceAfter < 0
+                          ? `Remaining Due: Rs ${Math.round(-lastPayment.balanceAfter).toLocaleString()}`
+                          : lastPayment.balanceAfter > 0
+                            ? `Advance Balance: Rs ${Math.round(lastPayment.balanceAfter).toLocaleString()}`
+                            : 'Balance: Cleared (Rs 0)';
+                        const msg = `Payment Receipt — ${schoolName}\n\nDear ${selectedParent.first_name} ${selectedParent.last_name},\nWe received Rs ${lastPayment.amount.toLocaleString()} (${lastPayment.method}) on ${new Date().toLocaleDateString('en-PK')}.\n${statusLine}\n\nThank you!`;
+                        const url = buildWhatsAppUrl(selectedParent.contact, msg);
+                        if (!url) {
+                          showFlash('Error: No valid phone number on file for this parent.');
+                          return;
+                        }
+                        window.open(url, '_blank', 'noopener,noreferrer');
+                      }}
+                    >
+                      <MessageCircle size={18} />
+                      WhatsApp Receipt
+                    </Button>
+                  </>
                 )}
               </div>
             </form>

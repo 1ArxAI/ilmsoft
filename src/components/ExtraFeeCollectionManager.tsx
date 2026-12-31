@@ -1,5 +1,6 @@
 import { useState, useEffect, useMemo } from 'react';
 import { supabase, fetchAll } from '../lib/supabase';
+import { buildWhatsAppUrl } from '../lib/whatsapp';
 import type { Role, ExtraFee, Class, ExtraFeePayment } from '../lib/supabase';
 import { useFlashMessage } from '../hooks/useFlashMessage';
 import { useAuth } from '../contexts/AuthContext';
@@ -169,21 +170,14 @@ export const ExtraFeeCollectionManager = ({ schoolId, role }: { schoolId: string
     const target = paymentObj || lastPayment;
     if (!target) return;
     const { student, fee, parent } = target;
-    let num = parent?.contact || '';
-    num = num.replace(/\D/g, ''); // strip non-digits
-    if (num.length === 11 && num.startsWith('0')) {
-      num = '92' + num.substring(1);
-    }
-    
-    if (!num) {
+    const schoolName = profile?.school_name || 'Our School';
+    const msg = `🧾 *Payment Receipt*\n\nDear ${parent?.name || 'Parent'},\nWe have received your payment of *Rs ${fee.amount}* for the *${fee.name}* of your child, *${student.first_name} ${student.last_name}*.\n\nThank you!\n- ${schoolName}`;
+    const url = buildWhatsAppUrl(parent?.contact, msg);
+    if (!url) {
       showFlash('No contact number found for parent.');
       return;
     }
-    
-    const schoolName = profile?.school_name || 'Our School';
-    const msg = `🧾 *Payment Receipt*\n\nDear ${parent?.name || 'Parent'},\nWe have received your payment of *Rs ${fee.amount}* for the *${fee.name}* of your child, *${student.first_name} ${student.last_name}*.\n\nThank you!\n- ${schoolName}`;
-    
-    window.open(`https://wa.me/${num}?text=${encodeURIComponent(msg)}`, '_blank');
+    window.open(url, '_blank', 'noopener,noreferrer');
   };
 
   if (loading) return <div className="manager-loading"><div className="spinner" /><span>Loading…</span></div>;
